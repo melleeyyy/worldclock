@@ -39,6 +39,25 @@ jobs:
           echo "--- files in the build folder ---"
           ls -1
 
+      - name: Turn on code and resource shrinking
+        run: |
+          printf '%s\n' \
+            'allprojects {' \
+            '    plugins.withId("com.android.application") {' \
+            '        android {' \
+            '            buildTypes {' \
+            '                debug {' \
+            '                    minifyEnabled true' \
+            '                    shrinkResources true' \
+            '                    proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"' \
+            '                }' \
+            '            }' \
+            '        }' \
+            '    }' \
+            '}' > "$GITHUB_WORKSPACE/shrink.gradle"
+          echo "--- shrink.gradle ---"
+          cat "$GITHUB_WORKSPACE/shrink.gradle"
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -50,8 +69,15 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build the debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Build the APK
+        run: >
+          gradle :app:assembleDebug
+          --no-daemon
+          --stacktrace
+          --init-script "$GITHUB_WORKSPACE/shrink.gradle"
+
+      - name: Show the APK size
+        run: ls -lh app/build/outputs/apk/debug/*.apk
 
       - name: Keep the APK as a build artifact
         uses: actions/upload-artifact@v4
